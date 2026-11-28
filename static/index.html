@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mi_api · Pruebas</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --borde: #262b36; --texto: #e6e8ee; --suave: #8b93a7;
+    --acento: #f46623; --ok: #3fb950; --error: #f85149; --aviso: #d29922;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--texto); }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--borde); }
+  header h1 { font-size: 18px; margin: 0; }
+  header h1 span { color: var(--acento); }
+  #estado { margin-left: auto; font-size: 13px; color: var(--suave); }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 16px; padding: 16px 24px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--borde); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  label { display: block; font-size: 12px; color: var(--suave); margin: 8px 0 4px; }
+  input, select { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--borde); background: var(--bg); color: var(--texto); font: inherit; }
+  input:focus, select:focus { outline: 2px solid var(--acento); outline-offset: -1px; }
+  button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--borde); background: #222733; color: var(--texto); font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--acento); }
+  button.primario { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; }
+  button.peligro { color: var(--error); }
+  button.chico { padding: 3px 8px; font-size: 12px; }
+  .fila { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .tabs button { flex: 1; }
+  .tabs button.activo { border-color: var(--acento); color: var(--acento); }
+  .oculto { display: none !important; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--borde); }
+  th { color: var(--suave); font-weight: 500; }
+  td.acciones { text-align: right; white-space: nowrap; }
+  .chip { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--borde); color: var(--suave); font-weight: 400; }
+  .ms { font-variant-numeric: tabular-nums; }
+  #sesion { font-size: 13px; }
+  #sesion code { display: block; word-break: break-all; font-size: 11px; color: var(--suave); margin-top: 6px; }
+  #log { font: 12px/1.6 ui-monospace, Consolas, monospace; max-height: 260px; overflow: auto; }
+  #log div { display: grid; grid-template-columns: 60px 50px 1fr 44px 70px; gap: 8px; border-bottom: 1px solid var(--borde); padding: 2px 0; }
+  .s2 { color: var(--ok); } .s4 { color: var(--aviso); } .s5, .s0 { color: var(--error); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 12px; }
+  .stat { background: var(--bg); border: 1px solid var(--borde); border-radius: 8px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stat small { color: var(--suave); font-size: 11px; }
+  .barra { height: 6px; background: var(--bg); border-radius: 3px; margin-top: 12px; overflow: hidden; }
+  .barra div { height: 100%; width: 0; background: var(--acento); transition: width .1s; }
+  #histograma { display: flex; align-items: flex-end; gap: 2px; height: 90px; margin-top: 12px; }
+  #histograma div { flex: 1; background: var(--acento); opacity: .8; border-radius: 2px 2px 0 0; min-height: 1px; }
+  .ejes { display: flex; justify-content: space-between; font-size: 11px; color: var(--suave); }
+  .grid3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px; }
+  #toast { position: fixed; bottom: 20px; right: 20px; padding: 10px 16px; border-radius: 8px; background: var(--panel); border: 1px solid var(--borde); opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.ver { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>mi_api</span> · panel de pruebas</h1>
+  <div id="estado">conectando…</div>
+</header>
+
+<main>
+  <!-- Columna izquierda: autenticación -->
+  <div>
+    <section id="caja-auth">
+      <div class="tabs">
+        <button id="tab-login" class="activo" onclick="verTab('login')">Login</button>
+        <button id="tab-register" onclick="verTab('register')">Registro</button>
+      </div>
+
+      <form id="form-login" onsubmit="login(event)">
+        <label>Email</label>
+        <input name="email" type="email" required autocomplete="username">
+        <label>Contraseña</label>
+        <input name="password" type="password" required autocomplete="current-password">
+        <label>Dispositivo</label>
+        <input name="dispositivo" value="navegador">
+        <div class="fila"><button class="primario" type="submit">Entrar</button></div>
+      </form>
+
+      <form id="form-register" class="oculto" onsubmit="registrar(event)">
+        <label>Nombre</label>
+        <input name="nombre" required>
+        <label>Email</label>
+        <input name="email" type="email" required>
+        <label>Contraseña (mín. 6)</label>
+        <input name="password" type="password" minlength="6" required autocomplete="new-password">
+        <div class="fila"><button class="primario" type="submit">Crear cuenta</button></div>
+      </form>
+    </section>
+
+    <section id="caja-sesion" class="oculto">
+      <h2>Sesión activa</h2>
+      <div id="sesion"></div>
+      <div class="fila">
+        <button onclick="cargarMe()">GET /me</button>
+        <button class="peligro" onclick="logout()">Cerrar sesión</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Registro de peticiones <span class="chip" id="log-cuenta">0</span></h2>
+      <div id="log"></div>
+      <div class="fila"><button class="chico" onclick="limpiarLog()">Limpiar</button></div>
+    </section>
+  </div>
+
+  <!-- Columna derecha: CRUD + velocidad -->
+  <div>
+    <section>
+      <h2>Usuarios <span class="chip" id="cuenta-usuarios">–</span>
+        <span style="margin-left:auto; display:flex; gap:6px">
+          <button class="chico" id="btn-vista" onclick="cambiarVista()">Ver eliminados</button>
+          <button class="chico" onclick="cargarUsuarios()">Recargar</button>
+        </span>
+      </h2>
+
+      <form id="form-usuario" onsubmit="guardarUsuario(event)">
+        <input type="hidden" name="id">
+        <div class="grid3">
+          <div><label>Nombre</label><input name="nombre" required></div>
+          <div><label>Email</label><input name="email" type="email" required></div>
+          <div><label id="lbl-pass">Contraseña</label><input name="password" type="password" autocomplete="new-password"></div>
+        </div>
+        <div class="fila">
+          <button class="primario" type="submit" id="btn-guardar">Crear usuario</button>
+          <button type="button" id="btn-cancelar" class="oculto" onclick="cancelarEdicion()">Cancelar</button>
+        </div>
+      </form>
+
+      <div style="overflow:auto; margin-top:12px">
+        <table>
+          <thead><tr><th>ID</th><th>Nombre</th><th>Email</th><th id="th-fecha">Creado</th><th></th></tr></thead>
+          <tbody id="tabla-usuarios"><tr><td colspan="5" style="color:var(--suave)">Inicia sesión para ver los usuarios</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Prueba de velocidad</h2>
+      <div class="grid3">
+        <div>
+          <label>Endpoint</label>
+          <select id="v-endpoint">
+            <option value="GET /api">GET /api (público, consulta la BD)</option>
+            <option value="GET /api/me">GET /api/me (token)</option>
+            <option value="GET /api/usuarios" selected>GET /api/usuarios (token)</option>
+            <option value="POST /api/login">POST /api/login (bcrypt, usa el form de login)</option>
+            <option value="POST /api/register">POST /api/register (bcrypt + insert, emails aleatorios)</option>
+          </select>
+        </div>
+        <div><label>Peticiones</label><input id="v-total" type="number" value="500" min="1"></div>
+        <div><label>Concurrencia</label><input id="v-conc" type="number" value="20" min="1" max="500"></div>
+      </div>
+      <div class="fila">
+        <button class="primario" id="btn-velocidad" onclick="pruebaVelocidad()">Iniciar prueba</button>
+        <button id="btn-detener" class="oculto" onclick="detener = true">Detener</button>
+      </div>
+      <div class="barra"><div id="v-progreso"></div></div>
+      <div class="stats" id="v-stats"></div>
+      <div id="histograma"></div>
+      <div class="ejes" id="v-ejes"></div>
+    </section>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+// ---------- Estado ----------
+let token = localStorage.getItem('token');
+let usuarioActual = JSON.parse(localStorage.getItem('usuario') || 'null');
+let vistaEliminados = false;
+let detener = false;
+let totalLog = 0;
+
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------- Cliente HTTP (mide el tiempo de cada petición) ----------
+async function api(metodo, url, body, { registrar = true } = {}) {
+  const headers = { 'Accept': 'application/json' };
+  if (body) headers['Content-Type'] = 'application/json';
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+
+  const t0 = performance.now();
+  let res, datos = null;
+  try {
+    res = await fetch(url, { method: metodo, headers, body: body ? JSON.stringify(body) : undefined });
+    const texto = await res.text();
+    try { datos = texto ? JSON.parse(texto) : null; } catch { datos = texto; }
+  } catch (e) {
+    res = { status: 0, ok: false };
+    datos = { message: 'Sin conexión con el servidor' };
+  }
+  const ms = performance.now() - t0;
+
+  if (registrar) agregarLog(metodo, url, res.status, ms);
+  if (res.status === 401 && token && url !== '/api/login') {
+    // token vencido o revocado
+    limpiarSesion();
+    aviso('La sesión expiró, vuelve a entrar', true);
+  }
+  return { ok: res.ok, status: res.status, datos, ms };
+}
+
+function agregarLog(metodo, url, status, ms) {
+  const fila = document.createElement('div');
+  const hora = new Date().toLocaleTimeString();
+  fila.innerHTML = `<span style="color:var(--suave)">${hora}</span><span>${metodo}</span><span>${esc(url)}</span>` +
+    `<span class="s${String(status)[0]}">${status || 'ERR'}</span><span class="ms">${ms.toFixed(1)} ms</span>`;
+  $('#log').prepend(fila);
+  while ($('#log').children.length > 200) $('#log').lastChild.remove();
+  $('#log-cuenta').textContent = ++totalLog;
+}
+function limpiarLog() { $('#log').innerHTML = ''; totalLog = 0; $('#log-cuenta').textContent = 0; }
+
+function aviso(msg, error = false) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.style.borderColor = error ? 'var(--error)' : 'var(--ok)';
+  t.classList.add('ver');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('ver'), 2800);
+}
+
+const datosForm = (form) => Object.fromEntries(new FormData(form));
+
+// ---------- Auth ----------
+function verTab(cual) {
+  $('#form-login').classList.toggle('oculto', cual !== 'login');
+  $('#form-register').classList.toggle('oculto', cual !== 'register');
+  $('#tab-login').classList.toggle('activo', cual === 'login');
+  $('#tab-register').classList.toggle('activo', cual === 'register');
+}
+
+async function registrar(e) {
+  e.preventDefault();
+  const d = datosForm(e.target);
+  const r = await api('POST', '/api/register', d);
+  if (!r.ok) return aviso(r.datos?.message || 'Error', true);
+  aviso(`Cuenta creada (id ${r.datos.id}) en ${r.ms.toFixed(0)} ms`);
+  // pasa los datos al login
+  $('#form-login').email.value = d.email;
+  $('#form-login').password.value = d.password;
+  verTab('login');
+}
+
+async function login(e) {
+  e.preventDefault();
+  const r = await api('POST', '/api/login', datosForm(e.target));
+  if (!r.ok) return aviso(r.datos?.message || 'Error', true);
+  token = r.datos.token;
+  usuarioActual = r.datos.user;
+  localStorage.setItem('token', token);
+  localStorage.setItem('usuario', JSON.stringify(usuarioActual));
+  aviso(`Bienvenido ${usuarioActual.nombre} (${r.ms.toFixed(0)} ms)`);
+  pintarSesion();
+  cargarUsuarios();
+}
+
+async function logout() {
+  await api('POST', '/api/logout');
+  limpiarSesion();
+  aviso('Sesión cerrada');
+}
+
+function limpiarSesion() {
+  token = null; usuarioActual = null;
+  localStorage.removeItem('token'); localStorage.removeItem('usuario');
+  pintarSesion();
+  $('#tabla-usuarios').innerHTML = '<tr><td colspan="5" style="color:var(--suave)">Inicia sesión para ver los usuarios</td></tr>';
+  $('#cuenta-usuarios').textContent = '–';
+}
+
+async function cargarMe() {
+  const r = await api('GET', '/api/me');
+  if (r.ok) { usuarioActual = r.datos; localStorage.setItem('usuario', JSON.stringify(r.datos)); pintarSesion(); aviso(`/me respondió en ${r.ms.toFixed(1)} ms`); }
+}
+
+function pintarSesion() {
+  const hay = !!token;
+  $('#caja-auth').classList.toggle('oculto', hay);
+  $('#caja-sesion').classList.toggle('oculto', !hay);
+  if (hay && usuarioActual) {
+    $('#sesion').innerHTML = `<b>${esc(usuarioActual.nombre)}</b> · ${esc(usuarioActual.email)}<br>` +
+      `<span style="color:var(--suave)">id ${usuarioActual.id}</span><code>Bearer ${esc(token)}</code>`;
+  }
+}
+
+// ---------- CRUD usuarios ----------
+async function cargarUsuarios() {
+  if (!token) return;
+  const url = vistaEliminados ? '/api/usuarios/eliminados' : '/api/usuarios';
+  const r = await api('GET', url);
+  if (!r.ok) return;
+  $('#cuenta-usuarios').textContent = r.datos.length;
+  $('#th-fecha').textContent = vistaEliminados ? 'Eliminado' : 'Creado';
+  $('#tabla-usuarios').innerHTML = r.datos.length ? r.datos.map((u) => `
+    <tr>
+      <td>${u.id}</td>
+      <td>${esc(u.nombre)}</td>
+      <td>${esc(u.email)}</td>
+      <td style="color:var(--suave)">${esc((vistaEliminados ? u.deleted_at : u.created_at)?.replace('T', ' '))}</td>
+      <td class="acciones">${vistaEliminados
+        ? `<button class="chico" onclick="restaurar(${u.id})">Restaurar</button>`
+        : `<button class="chico" onclick='editar(${JSON.stringify(u).replace(/'/g, '&#39;')})'>Editar</button>
+           <button class="chico peligro" onclick="eliminar(${u.id})">Eliminar</button>`}
+      </td>
+    </tr>`).join('') : '<tr><td colspan="5" style="color:var(--suave)">Sin registros</td></tr>';
+}
+
+function cambiarVista() {
+  vistaEliminados = !vistaEliminados;
+  $('#btn-vista').textContent = vistaEliminados ? 'Ver activos' : 'Ver eliminados';
+  cargarUsuarios();
+}
+
+async function guardarUsuario(e) {
+  e.preventDefault();
+  if (!token) return aviso('Primero inicia sesión', true);
+  const d = datosForm(e.target);
+  const id = d.id; delete d.id;
+  let r;
+  if (id) {
+    if (!d.password) delete d.password; // vacía = no cambiar
+    r = await api('PUT', `/api/usuarios/${id}`, d);
+  } else {
+    if (!d.password) return aviso('La contraseña es obligatoria al crear', true);
+    r = await api('POST', '/api/usuarios', d);
+  }
+  if (!r.ok) return aviso(r.datos?.message || 'Error', true);
+  aviso(`${r.datos.message} (${r.ms.toFixed(0)} ms)`);
+  cancelarEdicion();
+  cargarUsuarios();
+}
+
+function editar(u) {
+  const f = $('#form-usuario');
+  f.id.value = u.id; f.nombre.value = u.nombre; f.email.value = u.email; f.password.value = '';
+  $('#lbl-pass').textContent = 'Contraseña (vacía = no cambiar)';
+  $('#btn-guardar').textContent = `Guardar usuario #${u.id}`;
+  $('#btn-cancelar').classList.remove('oculto');
+  f.nombre.focus();
+}
+
+function cancelarEdicion() {
+  const f = $('#form-usuario');
+  f.reset(); f.id.value = '';
+  $('#lbl-pass').textContent = 'Contraseña';
+  $('#btn-guardar').textContent = 'Crear usuario';
+  $('#btn-cancelar').classList.add('oculto');
+}
+
+async function eliminar(id) {
+  if (!confirm(`¿Eliminar el usuario #${id}? (soft delete, se puede restaurar)`)) return;
+  const r = await api('DELETE', `/api/usuarios/${id}`);
+  if (!r.ok) return aviso(r.datos?.message || 'Error', true);
+  aviso(r.datos.message);
+  if (usuarioActual && id === usuarioActual.id) return limpiarSesion(); // te borraste a ti mismo
+  cargarUsuarios();
+}
+
+async function restaurar(id) {
+  const r = await api('PUT', `/api/usuarios/${id}/restore`);
+  if (!r.ok) return aviso(r.datos?.message || 'Error', true);
+  aviso(r.datos.message);
+  cargarUsuarios();
+}
+
+// ---------- Prueba de velocidad ----------
+function percentil(ordenados, p) {
+  if (!ordenados.length) return 0;
+  const i = Math.min(ordenados.length - 1, Math.ceil((p / 100) * ordenados.length) - 1);
+  return ordenados[Math.max(0, i)];
+}
+
+async function pruebaVelocidad() {
+  const [metodo, url] = $('#v-endpoint').value.split(' ');
+  const total = Math.max(1, +$('#v-total').value);
+  const conc = Math.max(1, Math.min(500, +$('#v-conc').value));
+
+  const necesitaToken = url === '/api/me' || url === '/api/usuarios';
+  if (necesitaToken && !token) return aviso('Este endpoint necesita token: inicia sesión', true);
+
+  let cuerpo = () => undefined;
+  if (url === '/api/login') {
+    const f = $('#form-login');
+    if (!f.email.value || !f.password.value) return aviso('Llena email y contraseña en el form de login (cierra sesión si hace falta)', true);
+    cuerpo = () => ({ email: f.email.value, password: f.password.value, dispositivo: 'prueba-velocidad' });
+  }
+  if (url === '/api/register') {
+    const sello = Date.now().toString(36);
+    cuerpo = (i) => ({ nombre: `Prueba ${i}`, email: `prueba_${sello}_${i}@test.com`, password: 'secreto123' });
+  }
+
+  detener = false;
+  $('#btn-velocidad').disabled = true;
+  $('#btn-detener').classList.remove('oculto');
+  $('#v-stats').innerHTML = ''; $('#histograma').innerHTML = ''; $('#v-ejes').innerHTML = '';
+
+  const tiempos = [];
+  let errores = 0, siguiente = 0, hechas = 0;
+  const codigos = {};
+  const t0 = performance.now();
+
+  // Un "trabajador" por cada nivel de concurrencia; cada uno toma la siguiente petición libre
+  async function trabajador() {
+    while (!detener && siguiente < total) {
+      const i = siguiente++;
+      const r = await api(metodo, url, cuerpo(i), { registrar: false });
+      tiempos.push(r.ms);
+      codigos[r.status] = (codigos[r.status] || 0) + 1;
+      if (!r.ok) errores++;
+      hechas++;
+      if (hechas % 10 === 0 || hechas === total) $('#v-progreso').style.width = (hechas / total * 100) + '%';
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(conc, total) }, trabajador));
+
+  const duracion = performance.now() - t0;
+  agregarLog(metodo, `${url} ×${hechas} (c=${conc})`, errores ? 500 : 200, duracion);
+  $('#btn-velocidad').disabled = false;
+  $('#btn-detener').classList.add('oculto');
+  if (!tiempos.length) return;
+
+  const ord = [...tiempos].sort((a, b) => a - b);
+  const prom = tiempos.reduce((a, b) => a + b, 0) / tiempos.length;
+  const stats = [
+    ['Peticiones/seg', (hechas / (duracion / 1000)).toFixed(1)],
+    ['Tiempo total', (duracion / 1000).toFixed(2) + ' s'],
+    ['Promedio', prom.toFixed(1) + ' ms'],
+    ['Mínimo', ord[0].toFixed(1) + ' ms'],
+    ['p50', percentil(ord, 50).toFixed(1) + ' ms'],
+    ['p95', percentil(ord, 95).toFixed(1) + ' ms'],
+    ['p99', percentil(ord, 99).toFixed(1) + ' ms'],
+    ['Máximo', ord[ord.length - 1].toFixed(1) + ' ms'],
+    ['Completadas', `${hechas} / ${total}`],
+    ['Errores', errores],
+    ['Códigos', Object.entries(codigos).map(([c, n]) => `${c || 'ERR'}:${n}`).join(' ')],
+  ];
+  $('#v-stats').innerHTML = stats.map(([n, v]) =>
+    `<div class="stat"><small>${n}</small><b ${n === 'Errores' && errores ? 'style="color:var(--error)"' : ''}>${v}</b></div>`).join('');
+
+  // Histograma de latencias (hasta p99 para que un pico no aplaste el gráfico)
+  const cubetas = 30, min = ord[0], max = Math.max(percentil(ord, 99), min + 0.1);
+  const cuentas = new Array(cubetas).fill(0);
+  for (const t of ord) cuentas[Math.min(cubetas - 1, Math.floor((Math.min(t, max) - min) / (max - min) * cubetas))]++;
+  const tope = Math.max(...cuentas);
+  $('#histograma').innerHTML = cuentas.map((c, i) => {
+    const desde = min + (max - min) * i / cubetas;
+    return `<div style="height:${c / tope * 100}%" title="${desde.toFixed(1)}–${(desde + (max - min) / cubetas).toFixed(1)} ms: ${c}"></div>`;
+  }).join('');
+  $('#v-ejes').innerHTML = `<span>${min.toFixed(1)} ms</span><span>latencia por petición</span><span>${max.toFixed(1)} ms</span>`;
+
+  if (url === '/api/register') cargarUsuarios();
+}
+
+// ---------- Inicio ----------
+(async function () {
+  const r = await api('GET', '/api');
+  $('#estado').innerHTML = r.ok
+    ? `<span style="color:var(--ok)">●</span> ${esc(r.datos.estado)} · v${esc(r.datos.version)} · BD ${esc(r.datos.base_de_datos)} · ${r.ms.toFixed(1)} ms`
+    : `<span style="color:var(--error)">●</span> API sin respuesta`;
+  pintarSesion();
+  if (token) cargarUsuarios();
+})();
+</script>
+</body>
+</html>

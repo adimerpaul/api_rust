@@ -1,9 +1,15 @@
 use axum::extract::State;
+use axum::response::Html;
 use axum::Json;
 use serde_json::{json, Value};
 use sqlx::MySqlPool;
 
-// GET /  -> información de la API (para saber si está viva)
+// GET /  -> página HTML para probar la API (se mete dentro del binario)
+pub async fn pagina() -> Html<&'static str> {
+    Html(include_str!("../../static/index.html"))
+}
+
+// GET /api  -> información de la API (para saber si está viva)
 pub async fn index(State(db): State<MySqlPool>) -> Json<Value> {
     // Prueba rápida de la base de datos
     let base_de_datos = match sqlx::query("SELECT 1").execute(&db).await {
@@ -29,6 +35,8 @@ pub async fn index(State(db): State<MySqlPool>) -> Json<Value> {
                 "DELETE /api/tokens",
                 "DELETE /api/tokens/{id}",
                 "GET    /api/usuarios",
+                "POST   /api/usuarios",
+                "PUT    /api/usuarios/{id}",
                 "GET    /api/usuarios/eliminados",
                 "GET    /api/usuarios/{id}",
                 "DELETE /api/usuarios/{id}",

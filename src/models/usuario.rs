@@ -66,6 +66,18 @@ impl Usuario {
         Ok(())
     }
 
+    // $usuario->update([...])
+    pub async fn actualizar(db: &MySqlPool, id: u64, nombre: &str, email: &str, password: &str) -> Result<(), sqlx::Error> {
+        sqlx::query("UPDATE usuarios SET nombre = ?, email = ?, password = ? WHERE id = ?")
+            .bind(nombre)
+            .bind(email)
+            .bind(password)
+            .bind(id)
+            .execute(db)
+            .await?;
+        Ok(())
+    }
+
     // $usuario->delete()  -> SOFT DELETE: solo marca la fecha
     pub async fn eliminar(db: &MySqlPool, id: u64) -> Result<bool, sqlx::Error> {
         let resultado = sqlx::query("UPDATE usuarios SET deleted_at = NOW() WHERE id = ? AND deleted_at IS NULL")
