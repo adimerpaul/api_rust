@@ -1,9 +1,12 @@
+mod auth;
 mod controllers;
 mod database;
 mod errors;
-mod jwt;
 mod models;
+mod peticion;
 mod routes;
+
+use std::net::SocketAddr;
 
 #[tokio::main]
 async fn main() {
@@ -16,8 +19,12 @@ async fn main() {
     // 3. Cargar las rutas
     let app = routes::rutas(db);
 
-    // 4. Levantar el servidor (como php artisan serve)
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000").await.unwrap();
-    println!("Servidor en http://127.0.0.1:3000");
-    axum::serve(listener, app).await.unwrap();
+    // 4. Levantar el servidor (con la IP del cliente, para la auditoría)
+    // APP_ADDR del .env (por defecto 127.0.0.1:3000)
+    let direccion = std::env::var("APP_ADDR").unwrap_or("127.0.0.1:3000".to_string());
+    let listener = tokio::net::TcpListener::bind(&direccion).await.unwrap();
+    println!("Servidor en http://{direccion}");
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+        .await
+        .unwrap();
 }

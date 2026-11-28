@@ -30,9 +30,3 @@ impl From<bcrypt::BcryptError> for AppError {
         AppError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
     }
 }
-
-impl From<jsonwebtoken::errors::Error> for AppError {
-    fn from(e: jsonwebtoken::errors::Error) -> Self {
-        AppError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
-    }
-}
